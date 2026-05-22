@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  mqtt-broker:
+    build: ./services/mqtt-broker
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    networks:
+      - hotel-network
+
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      - PORT=3001
+      - JWT_SECRET=local-secret
+    ports:
+      - "3001:3001"
+    networks:
+      - hotel-network
+
+  booking-service:
+    build: ./services/booking-service
+    environment:
+      - PORT=3002
+    ports:
+      - "3002:3002"
+    networks:
+      - hotel-network
+
+  room-control-service:
+    build: ./services/room-control-service
+    environment:
+      - PORT=3003
+      - MQTT_BROKER_URL=mqtt://mqtt-broker:1883
+    ports:
+      - "3003:3003"
+    depends_on:
+      - mqtt-broker
+    networks:
+      - hotel-network
+
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      - PORT=3004
+      - MQTT_BROKER_URL=mqtt://mqtt-broker:1883
+    ports:
+      - "3004:3004"
+    depends_on:
+      - mqtt-broker
+    networks:
+      - hotel-network
+
+  api-gateway:
+    build: ./services/api-gateway
+    environment:
+      - PORT=80
+      - AUTH_SERVICE_URL=http://auth-service:3001
+      - BOOKING_SERVICE_URL=http://booking-service:3002
+      - ROOM_SERVICE_URL=http://room-control-service:3003
+      - NOTIFICATION_SERVICE_URL=http://notification-service:3004
+    ports:
+      - "8080:80"
+    depends_on:
+      - auth-service
+      - booking-service
+      - room-control-service
+      - notification-service
+    networks:
+      - hotel-network
+
+networks:
+  hotel-network:
+    driver: bridge
